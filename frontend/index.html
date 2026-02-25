@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Inventory Management</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="p-5 bg-light">
+
+<div class="container">
+
+    <h2 class="mb-4">Inventory Management System</h2>
+
+    <!-- Add Product -->
+    <div class="card p-3 mb-4">
+        <h5>Add Product</h5>
+        <div class="row">
+            <div class="col-md-5">
+                <input type="text" id="productName" class="form-control" placeholder="Product Name">
+            </div>
+            <div class="col-md-4">
+                <input type="number" id="productStock" class="form-control" placeholder="Total Stock">
+            </div>
+            <div class="col-md-3">
+                <button class="btn btn-primary w-100" onclick="createProduct()">Create</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Reserve -->
+    <div class="card p-3 mb-4">
+        <h5>Reserve Product</h5>
+        <div class="row">
+            <div class="col-md-4">
+                <input type="number" id="reserveProductId" class="form-control" placeholder="Product ID">
+            </div>
+            <div class="col-md-4">
+                <input type="number" id="reserveQuantity" class="form-control" placeholder="Quantity">
+            </div>
+            <div class="col-md-4">
+                <button class="btn btn-warning w-100" onclick="reserveProduct()">Reserve</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Products -->
+    <div class="card p-3 mb-4">
+        <h5>Products</h5>
+        <div id="products"></div>
+    </div>
+
+    <!-- Reservations -->
+    <div class="card p-3">
+        <h5>Reservations</h5>
+        <div id="reservations"></div>
+    </div>
+
+</div>
+
+<script>
+
+const BASE_URL = "http://127.0.0.1:5000";
+
+// ---------------- LOAD PRODUCTS ----------------
+async function loadProducts() {
+    const res = await fetch(BASE_URL + "/products");
+    const data = await res.json();
+
+    let html = `
+    <table class="table table-bordered">
+        <tr>
+            <th>ID</th>
+            <th>Name</th>
+            <th>Total Stock</th>
+            <th>Available Stock</th>
+        </tr>`;
+
+    data.forEach(p => {
+        html += `
+        <tr>
+            <td>${p.id}</td>
+            <td>${p.name}</td>
+            <td>${p.total_stock}</td>
+            <td>${p.available_stock}</td>
+        </tr>`;
+    });
+
+    html += "</table>";
+    document.getElementById("products").innerHTML = html;
+}
+
+// ---------------- LOAD RESERVATIONS ----------------
+async function loadReservations() {
+    const res = await fetch(BASE_URL + "/reservations");
+    const data = await res.json();
+
+    let html = `
+    <table class="table table-bordered">
+        <tr>
+            <th>ID</th>
+            <th>Product</th>
+            <th>Quantity</th>
+            <th>Status</th>
+            <th>Actions</th>
+        </tr>`;
+
+    data.forEach(r => {
+
+        if (r.status === "CANCELLED") return;
+
+        html += `
+        <tr>
+            <td>${r.id}</td>
+            <td>${r.product_name}</td>
+            <td>${r.quantity}</td>
+            <td>${r.status}</td>
+            <td>
+                ${r.status === "PENDING" ? `
+                <button class="btn btn-sm btn-success" onclick="confirmReservation(${r.id})">Confirm</button>
+                <button class="btn btn-sm btn-danger" onclick="cancelReservation(${r.id})">Cancel</button>
+                ` : ""}
+            </td>
+        </tr>`;
+    });
+
+    html += "</table>";
+    document.getElementById("reservations").innerHTML = html;
+}
+
+// ---------------- CREATE PRODUCT ----------------
+async function createProduct() {
+
+    const name = document.getElementById("productName").value;
+    const stock = parseInt(document.getElementById("productStock").value);
+
+    if (!name || !stock) {
+        alert("Fill all fields");
+        return;
+    }
+
+    await fetch(BASE_URL + "/products", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+            name: name,
+            total_stock: stock
+        })
+    });
+
+    document.getElementById("productName").value = "";
+    document.getElementById("productStock").value = "";
+
+    loadProducts();
+}
+
+// ---------------- RESERVE ----------------
+async function reserveProduct() {
+
+    const product_id = parseInt(document.getElementById("reserveProductId").value);
+    const quantity = parseInt(document.getElementById("reserveQuantity").value);
+
+    if (!product_id || !quantity) {
+        alert("Fill all fields");
+        return;
+    }
+
+    await fetch(BASE_URL + "/reserve", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+            product_id: product_id,
+            quantity: quantity
+        })
+    });
+
+    document.getElementById("reserveProductId").value = "";
+    document.getElementById("reserveQuantity").value = "";
+
+    loadProducts();
+    loadReservations();
+}
+
+// ---------------- CONFIRM ----------------
+async function confirmReservation(id) {
+    await fetch(`${BASE_URL}/reserve/${id}/confirm`, {
+        method: "POST"
+    });
+
+    loadReservations();
+    loadProducts();
+}
+
+// ---------------- CANCEL ----------------
+async function cancelReservation(id) {
+    await fetch(`${BASE_URL}/reserve/${id}/cancel`, {
+        method: "POST"
+    });
+
+    loadReservations();
+    loadProducts();
+}
+
+loadProducts();
+loadReservations();
+
+</script>
+
+</body>
+</html>
